@@ -3,119 +3,604 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Proxy Cleaner → EmailJS</title>
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <title>Proxy Cleaner → Background Gmail</title>
   <style>
+    :root {
+      --bg-top: #10203a;
+      --bg-bottom: #070c16;
+      --surface: rgba(17, 27, 46, 0.88);
+      --surface-2: rgba(9, 15, 28, 0.85);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-focus: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0b1120;
-      color: #f1f5f9;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(56, 189, 248, 0.22), transparent 55%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 18px;
     }
+
     .card {
       width: 100%;
-      max-width: 440px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      max-width: 460px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px 22px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.6),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
+
+    .top-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #7dd3fc;
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
     h1 {
-      margin: 0 0 8px;
-      font-size: 1.4rem;
-      color: #38bdf8;
-      text-align: center;
+      margin: 12px 0 6px;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #7dd3fc, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
+
     .sub {
-      margin: 0 0 20px;
-      font-size: 0.9rem;
-      color: #94a3b8;
-      text-align: center;
-      line-height: 1.4;
+      margin: 0 0 12px;
+      font-size: 0.87rem;
+      color: var(--muted);
+      line-height: 1.5;
     }
+
+    .badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+    }
+
+    .field {
+      margin-top: 15px;
+    }
+
     label {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 600;
       color: #cbd5e1;
-      margin-bottom: 6px;
-      margin-top: 14px;
+      margin-bottom: 7px;
     }
-    input[type="email"],
-    input[type="file"] {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 13px;
+      color: var(--muted);
       font-size: 0.95rem;
+      pointer-events: none;
     }
-    button {
+
+    input[type="email"] {
       width: 100%;
-      margin-top: 20px;
-      padding: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #0284c7;
-      color: #fff;
-      font-size: 1rem;
-      font-weight: 700;
+      padding: 11px 13px 11px 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.94rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    input[type="email"]:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      background: rgba(11, 19, 36, 0.96);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .file-drop {
+      position: relative;
+      border: 1.5px dashed rgba(148, 163, 184, 0.32);
+      background: var(--surface-2);
+      border-radius: 14px;
+      padding: 16px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    .file-drop:hover,
+    .file-drop.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .file-drop input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
       cursor: pointer;
     }
-    button:hover { background: #0369a1; }
-    button:disabled { background: #475569; cursor: not-allowed; }
+
+    .drop-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 3px;
+    }
+
+    .drop-hint {
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .file-info {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.09);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 0.83rem;
+      color: #bae6fd;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .file-info.show {
+      display: flex;
+    }
+
+    .file-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .file-size {
+      flex-shrink: 0;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .upload-wrap {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .upload-wrap.show {
+      display: block;
+    }
+
+    .upload-track {
+      width: 100%;
+      height: 9px;
+      background: #060a13;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .upload-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent), #818cf8);
+      border-radius: 999px;
+      transition: width 0.22s ease;
+    }
+
+    .upload-label {
+      margin-top: 7px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-align: right;
+    }
+
+    .stats-grid {
+      margin-top: 10px;
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stats-grid.show {
+      display: grid;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-val.good { color: var(--ok); }
+    .stat-val.accent { color: var(--accent); }
+
+    .stat-lbl {
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 60%, #4f46e5 100%);
+      color: #fff;
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.35);
+      transition: transform 0.14s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.42);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    button:disabled {
+      background: #334155;
+      box-shadow: none;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
     .status {
       margin-top: 16px;
-      font-size: 0.9rem;
-      line-height: 1.45;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: rgba(9, 15, 28, 0.55);
+      border: 1px solid transparent;
+      font-size: 0.87rem;
+      line-height: 1.5;
       text-align: center;
-      min-height: 22px;
+      min-height: 24px;
+      display: none;
     }
-    .ok { color: #4ade80; }
-    .err { color: #f87171; }
-    .warn { color: #fbbf24; }
+
+    .status.show { display: block; }
+    .status.ok {
+      color: var(--ok);
+      border-color: rgba(74, 222, 128, 0.28);
+      background: rgba(74, 222, 128, 0.08);
+    }
+    .status.err {
+      color: var(--err);
+      border-color: rgba(248, 113, 113, 0.3);
+      background: rgba(248, 113, 113, 0.09);
+    }
+    .status.warn {
+      color: var(--warn);
+      border-color: rgba(251, 191, 36, 0.28);
+      background: rgba(251, 191, 36, 0.08);
+    }
+    .status.info {
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.28);
+      background: rgba(56, 189, 248, 0.08);
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Proxy Cleaner → EmailJS</h1>
-    <p class="sub">Supports HTTP, SOCKS5, at SOCKS4.</p>
+    <div class="header">
+      <span class="top-pill"><span class="dot"></span>Background Server + Gmail</span>
+      <h1>Proxy Cleaner</h1>
+      <p class="sub">Tuloy-tuloy ang check at email sa server kahit i-back o isara mo ang tab.</p>
+      <div class="badges">
+        <span class="badge">HTTP</span>
+        <span class="badge">SOCKS4</span>
+        <span class="badge">SOCKS5</span>
+      </div>
+    </div>
 
     <form id="cleanForm">
-      <label for="email">Gmail</label>
-      <input type="email" id="email" name="email" placeholder="example@gmail.com" required />
+      <div class="field">
+        <label for="email">Recipient Gmail</label>
+        <div class="input-wrap">
+          <span class="input-icon">✉</span>
+          <input type="email" id="email" name="email" placeholder="example@gmail.com" required />
+        </div>
+      </div>
 
-      <label for="proxyFile">Proxy List (.txt)</label>
-      <input type="file" id="proxyFile" name="proxyFile" accept=".txt,text/plain" required />
+      <div class="field">
+        <label for="proxyFile">Proxy List (.txt)</label>
+        <div class="file-drop" id="fileDrop">
+          <input type="file" id="proxyFile" name="proxyFile" accept=".txt,text/plain" required />
+          <div class="drop-title">Piliin o i-tap para mag-upload ng .txt</div>
+          <div class="drop-hint">Isa-isang proxy bawat linya • Auto-deduplicate</div>
+        </div>
+      </div>
 
-      <button type="submit" id="submitBtn">Clean & Send via EmailJS</button>
+      <div id="fileInfo" class="file-info">
+        <span id="fileName" class="file-name"></span>
+        <span id="fileSize" class="file-size"></span>
+      </div>
+
+      <div id="uploadWrap" class="upload-wrap">
+        <div class="upload-track">
+          <div id="uploadFill" class="upload-fill"></div>
+        </div>
+        <div id="uploadLabel" class="upload-label">Uploading: 0%</div>
+
+        <div id="statsGrid" class="stats-grid">
+          <div class="stat-box">
+            <div id="statChecked" class="stat-val accent">0/0</div>
+            <div class="stat-lbl">Checked</div>
+          </div>
+          <div class="stat-box">
+            <div id="statWorking" class="stat-val good">0</div>
+            <div class="stat-lbl">Working</div>
+          </div>
+          <div class="stat-box">
+            <div id="statPhase" class="stat-val">Queued</div>
+            <div class="stat-lbl">Stage</div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn">Start Background Clean & Email</button>
     </form>
 
     <div id="status" class="status"></div>
   </div>
 
   <script>
-    const EMAILJS_PUBLIC_KEY = 'TjSgBPAZLtu3rJO70';
-    const EMAILJS_SERVICE_ID = 'service_3s0uuck';
-    const EMAILJS_TEMPLATE_ID = 'template_c37gk81';
-
-    emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
-
     const form = document.getElementById('cleanForm');
+    const fileInput = document.getElementById('proxyFile');
+    const fileDrop = document.getElementById('fileDrop');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileNameEl = document.getElementById('fileName');
+    const fileSizeEl = document.getElementById('fileSize');
+    const uploadWrap = document.getElementById('uploadWrap');
+    const uploadFill = document.getElementById('uploadFill');
+    const uploadLabel = document.getElementById('uploadLabel');
+    const statsGrid = document.getElementById('statsGrid');
+    const statChecked = document.getElementById('statChecked');
+    const statWorking = document.getElementById('statWorking');
+    const statPhase = document.getElementById('statPhase');
     const submitBtn = document.getElementById('submitBtn');
     const statusEl = document.getElementById('status');
+
+    let pollTimer = null;
+
+    function formatSize(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+    }
+
+    function setStatus(type, html) {
+      statusEl.className = `status show ${type}`;
+      statusEl.innerHTML = html;
+    }
+
+    function clearStatus() {
+      statusEl.className = 'status';
+      statusEl.innerHTML = '';
+    }
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      fileDrop.addEventListener(evt, (e) => {
+        e.preventDefault();
+        fileDrop.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+      fileDrop.addEventListener(evt, (e) => {
+        e.preventDefault();
+        fileDrop.classList.remove('dragover');
+      });
+    });
+
+    fileDrop.addEventListener('drop', (e) => {
+      if (e.dataTransfer?.files?.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileInput.dispatchEvent(new Event('change'));
+      }
+    });
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        fileInfo.classList.remove('show');
+        return;
+      }
+
+      fileNameEl.textContent = file.name;
+      fileSizeEl.textContent = formatSize(file.size);
+      fileInfo.classList.add('show');
+
+      uploadWrap.classList.remove('show');
+      statsGrid.classList.remove('show');
+      uploadFill.style.width = '0%';
+      uploadLabel.textContent = 'Uploading: 0%';
+      clearStatus();
+    });
+
+    function postFormWithProgress(formData) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/clean');
+
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const pct = Math.round((event.loaded / event.total) * 100);
+            uploadWrap.classList.add('show');
+            uploadFill.style.width = `${pct}%`;
+            uploadLabel.textContent = `Uploading: ${pct}%`;
+          }
+        };
+
+        xhr.onload = () => {
+          let data = {};
+          try {
+            data = JSON.parse(xhr.responseText || '{}');
+          } catch {
+            data = {};
+          }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(data);
+          } else {
+            reject(new Error(data.error || 'May error sa pag-check ng proxies.'));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error('Network error habang nag-uupload.'));
+        xhr.send(formData);
+      });
+    }
+
+    function pollJobStatus(jobId, email) {
+      clearInterval(pollTimer);
+      statsGrid.classList.add('show');
+
+      pollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/status/${jobId}`);
+          if (!res.ok) return;
+          const job = await res.json();
+
+          statChecked.textContent = `${job.checked}/${job.total}`;
+          statWorking.textContent = `${job.workingCount}`;
+
+          if (job.status === 'checking') {
+            const pct = job.total > 0 ? Math.round((job.checked / job.total) * 100) : 0;
+            statPhase.textContent = 'Checking';
+            uploadFill.style.width = `${pct}%`;
+            uploadLabel.textContent = `Checking: ${job.checked}/${job.total} (${pct}%)`;
+            setStatus(
+              'warn',
+              `Tumatakbo sa server (${job.checked}/${job.total} checked, <b>${job.workingCount}</b> working).<br/>Pwede mo nang i-back o i-close ang tab—magse-send sa <b>${email}</b> pagtapos.`
+            );
+          } else if (job.status === 'sending_email') {
+            statPhase.textContent = 'Mailing';
+            uploadFill.style.width = '100%';
+            uploadLabel.textContent = 'Sending email...';
+            setStatus(
+              'info',
+              `Tapos na ang check (${job.workingCount}/${job.total}). Ipinapadala na sa <b>${email}</b>...`
+            );
+          } else if (job.status === 'completed') {
+            clearInterval(pollTimer);
+            statPhase.textContent = 'Done';
+            uploadFill.style.width = '100%';
+            uploadLabel.textContent = '100% Complete';
+            setStatus(
+              'ok',
+              `Naipadala na sa <b>${email}</b>!<br/>Working: <b>${job.workingCount}</b> / ${job.total}`
+            );
+            submitBtn.disabled = false;
+            form.reset();
+            fileInfo.classList.remove('show');
+          } else if (job.status === 'failed') {
+            clearInterval(pollTimer);
+            statPhase.textContent = 'Failed';
+            setStatus('err', job.error || 'Nagka-error sa background job.');
+            submitBtn.disabled = false;
+          }
+        } catch {
+          // Mag-retry sa susunod na poll
+        }
+      }, 2000);
+    }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('email').value.trim();
-      const file = document.getElementById('proxyFile').files[0];
+      const file = fileInput.files[0];
       if (!email || !file) return;
 
       const formData = new FormData();
@@ -123,40 +608,29 @@
       formData.append('proxyFile', file);
 
       submitBtn.disabled = true;
-      statusEl.className = 'status warn';
-      statusEl.textContent = 'Chine-check ang mga proxy... Huwag isara ang tab.';
+      uploadWrap.classList.add('show');
+      statsGrid.classList.remove('show');
+      uploadFill.style.width = '0%';
+      uploadLabel.textContent = 'Uploading: 0%';
+      setStatus('warn', 'Ina-upload ang file...');
 
       try {
-        const res = await fetch('/api/clean', {
-          method: 'POST',
-          body: formData,
-        });
+        const started = await postFormWithProgress(formData);
+        uploadFill.style.width = '100%';
+        uploadLabel.textContent = 'Uploaded — Running in background';
+        statChecked.textContent = `0/${started.total}`;
+        statWorking.textContent = '0';
+        statPhase.textContent = 'Queued';
+        statsGrid.classList.add('show');
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'May error sa pag-check ng proxies.');
-        }
+        setStatus(
+          'warn',
+          `Nagsimula na sa server (${started.total} proxies).<br/><b>Kahit i-back o i-close mo ang tab</b>, magtutuloy ito at magse-send sa <b>${email}</b>.`
+        );
 
-        statusEl.textContent = 'Tapos na ang check. Ipinapadala na sa Gmail mo...';
-
-        const workingText = data.working.length > 0
-          ? data.working.join('\n')
-          : 'Walang gumana sa listahan.';
-
-        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-          to_email: email,
-          total_count: data.total,
-          working_count: data.working.length,
-          working_proxies: workingText,
-        });
-
-        statusEl.className = 'status ok';
-        statusEl.innerHTML = `Naipadala na sa <b>${email}</b>!<br/>Working: <b>${data.working.length}</b> / ${data.total}`;
-        form.reset();
+        pollJobStatus(started.jobId, email);
       } catch (err) {
-        statusEl.className = 'status err';
-        statusEl.textContent = err.message || 'Nagka-error sa pagpapadala.';
-      } finally {
+        setStatus('err', err.message || 'Nagka-error sa pagpapadala.');
         submitBtn.disabled = false;
       }
     });
