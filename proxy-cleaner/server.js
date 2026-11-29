@@ -189,4 +189,61 @@ async function runBackgroundJob(jobId, email, uniqueLines) {
     console.log(`[JOB ${jobId}] Email sent to ${email}.`);
   } catch (err) {
     job.status = 'failed';
-    job.error = err.message || 'Nagka-error sa background processing o
+    job.error = err.message || 'Nagka-error sa background processing o email sending.';
+    console.error(`[JOB ${jobId}] Error:`, job.error);
+  }
+}
+
+app.post('/api/clean', upload.single('proxyFile'), (req, res) => {
+  const email = String(req.body?.email || '').trim();
+
+  if (!email) {
+    return res.status(400).json({ error: 'Ilagay muna ang Gmail mo.' });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({ error: 'Pumili muna ng .txt file.' });
+  }
+
+  const rawText = req.file.buffer.toString('utf-8');
+  const uniqueLines = [
+    ...new Set(
+      rawText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  if (uniqueLines.length === 0) {
+    return res.status(400).json({ error: 'Walang laman na valid lines ang .txt file.' });
+  }
+
+  const jobId = crypto.randomUUID();
+  jobs.set(jobId, {
+    jobId,
+    email,
+    total: uniqueLines.length,
+    checked: 0,
+    workingCount: 0,
+    status: 'queued',
+    error: null,
+    startedAt: new Date().toISOString(),
+    finishedAt: null,
+  });
+
+  setImmediate(() => {
+    runBackgroundJob(jobId, email, uniqueLines);
+  });
+
+  return res.status(202).json({
+    ok: true,
+    jobId,
+    total: uniqueLines.length,
+    message: 'Started in background. Kahit i-close mo ang tab, magtutuloy ito at magse-send sa Gmail mo.',
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
