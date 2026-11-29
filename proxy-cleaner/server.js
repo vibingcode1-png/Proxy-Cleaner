@@ -13,8 +13,12 @@ const upload = multer({
 });
 
 const PORT = process.env.PORT || 3000;
-const TIMEOUT = 4500;
-const CONCURRENCY = 50;
+
+// Recommended timeout: 4500ms para hindi masayang ang mas mabagal na working proxies
+const TIMEOUT = Number(process.env.PROXY_TIMEOUT) || 4500;
+const FALLBACK_TIMEOUT = Number(process.env.PROXY_FALLBACK_TIMEOUT) || 3000;
+const CONCURRENCY = Number(process.env.PROXY_CONCURRENCY) || 100;
+const LOG_EVERY = 2000;
 
 const TEST_URLS = [
   'http://checkip.amazonaws.com',
@@ -48,30 +52,44 @@ app.get('/api/status/:jobId', (req, res) => {
   return res.json(job);
 });
 
-async function tryProtocol(proxyUrl) {
+async function trySingleUrl(proxyUrl, testUrl, attemptTimeout) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), attemptTimeout);
+
   const agent = new ProxyAgent({
     getProxyForUrl: () => proxyUrl,
-    timeout: TIMEOUT,
+    timeout: attemptTimeout,
   });
 
-  for (const url of TEST_URLS) {
-    try {
-      const response = await axios.get(url, {
-        httpAgent: agent,
-        httpsAgent: agent,
-        proxy: false,
-        timeout: TIMEOUT,
-        maxRedirects: 2,
-        validateStatus: (status) => status >= 200 && status < 400,
-      });
+  try {
+    const response = await axios.get(testUrl, {
+      httpAgent: agent,
+      httpsAgent: agent,
+      proxy: false,
+      timeout: attemptTimeout,
+      signal: controller.signal,
+      maxRedirects: 1,
+      validateStatus: (status) => status >= 200 && status < 400,
+    });
 
-      const body = String(response.data || '').trim();
-      if (body.length > 0) {
-        return true;
-      }
-    } catch {
-      // Subukan ang susunod na test URL
+    const body = String(response.data || '').trim();
+    return body.length > 0;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    if (typeof agent.destroy === 'function') {
+      agent.destroy();
     }
+  }
+}
+
+async function tryProtocolBalanced(proxyUrl) {
+  const firstOk = await trySingleUrl(proxyUrl, TEST_URLS[0], TIMEOUT);
+  if (firstOk) return true;
+
+  if (TEST_URLS[1]) {
+    return trySingleUrl(proxyUrl, TEST_URLS[1], FALLBACK_TIMEOUT);
   }
 
   return false;
@@ -82,38 +100,50 @@ async function checkProxy(rawLine) {
   if (!line || line.startsWith('#')) return null;
 
   if (line.includes('://')) {
-    const ok = await tryProtocol(line);
+    const ok = await tryProtocolBalanced(line);
     return ok ? line : null;
   }
 
   const candidates = [
+    `http://${line}`,
     `socks5://${line}`,
     `socks4://${line}`,
-    `http://${line}`,
   ];
 
-  for (const candidate of candidates) {
-    const ok = await tryProtocol(candidate);
-    if (ok) {
-      return candidate;
-    }
-  }
+  const results = await Promise.all(
+    candidates.map(async (candidate) => {
+      const ok = await tryProtocolBalanced(candidate);
+      return ok ? candidate : null;
+    })
+  );
 
-  return null;
+  return results.find(Boolean) || null;
 }
 
 async function sendResultEmail(recipientEmail, totalCount, workingProxies) {
   const workingCount = workingProxies.length;
   const bodyText = workingCount > 0
-    ? `Total Checked: ${totalCount}\nWorking Proxies: ${workingCount}\n\n${workingProxies.join('\n')}`
+    ? `Total Checked: ${totalCount}\nWorking Proxies: ${workingCount}\n\nNaka-attach sa email na ito ang working-proxies.txt.`
     : `Total Checked: ${totalCount}\nWorking Proxies: 0\n\nWalang gumana sa listahan.`;
 
-  await mailer.sendMail({
+  const mailOptions = {
     from: `"Proxy Cleaner" <${GMAIL_USER}>`,
     to: recipientEmail,
     subject: `Working Proxies (${workingCount}/${totalCount})`,
     text: bodyText,
-  });
+  };
+
+  if (workingCount > 0) {
+    mailOptions.attachments = [
+      {
+        filename: 'working-proxies.txt',
+        content: workingProxies.join('\n'),
+        contentType: 'text/plain; charset=utf-8',
+      },
+    ];
+  }
+
+  await mailer.sendMail(mailOptions);
 }
 
 async function runBackgroundJob(jobId, email, uniqueLines) {
@@ -122,15 +152,24 @@ async function runBackgroundJob(jobId, email, uniqueLines) {
 
   const working = [];
   job.status = 'checking';
-  console.log(`[JOB ${jobId}] Start checking ${uniqueLines.length} proxies for ${email}...`);
+  let lastLogged = 0;
+  console.log(`[JOB ${jobId}] Start checking ${uniqueLines.length} proxies (concurrency=${CONCURRENCY}, timeout=${TIMEOUT}ms, fallback=${FALLBACK_TIMEOUT}ms) for ${email}...`);
 
   try {
     for (let i = 0; i < uniqueLines.length; i += CONCURRENCY) {
       const batch = uniqueLines.slice(i, i + CONCURRENCY);
       const results = await Promise.all(batch.map(checkProxy));
-      working.push(...results.filter(Boolean));
+      for (const item of results) {
+        if (item) working.push(item);
+      }
+
       job.checked = Math.min(i + batch.length, uniqueLines.length);
       job.workingCount = working.length;
+
+      if (job.checked - lastLogged >= LOG_EVERY || job.checked === job.total) {
+        lastLogged = job.checked;
+        console.log(`[JOB ${jobId}] Progress: ${job.checked}/${job.total} checked | ${job.workingCount} working`);
+      }
     }
 
     job.status = 'sending_email';
