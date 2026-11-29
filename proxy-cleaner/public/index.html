@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proxy Cleaner → EmailJS</title>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+      color: #38bdf8;
+      text-align: center;
+    }
+    .sub {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.4;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      margin-top: 14px;
+    }
+    input[type="email"],
+    input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+    .status {
+      margin-top: 16px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      text-align: center;
+      min-height: 22px;
+    }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .warn { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Proxy Cleaner → EmailJS</h1>
+    <p class="sub">Supports HTTP, SOCKS5, at SOCKS4.</p>
+
+    <form id="cleanForm">
+      <label for="email">Gmail</label>
+      <input type="email" id="email" name="email" placeholder="example@gmail.com" required />
+
+      <label for="proxyFile">Proxy List (.txt)</label>
+      <input type="file" id="proxyFile" name="proxyFile" accept=".txt,text/plain" required />
+
+      <button type="submit" id="submitBtn">Clean & Send via EmailJS</button>
+    </form>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const EMAILJS_PUBLIC_KEY = 'YOUR_EMAILJS_PUBLIC_KEY';
+    const EMAILJS_SERVICE_ID = 'YOUR_SERVICE_ID';
+    const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';
+
+    emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+
+    const form = document.getElementById('cleanForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusEl = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const file = document.getElementById('proxyFile').files[0];
+      if (!email || !file) return;
+
+      const formData = new FormData();
+      formData.append('email', email);
+      formData.append('proxyFile', file);
+
+      submitBtn.disabled = true;
+      statusEl.className = 'status warn';
+      statusEl.textContent = 'Chine-check ang mga proxy... Huwag isara ang tab.';
+
+      try {
+        const res = await fetch('/api/clean', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'May error sa pag-check ng proxies.');
+        }
+
+        statusEl.textContent = 'Tapos na ang check. Ipinapadala na sa Gmail mo...';
+
+        const workingText = data.working.length > 0
+          ? data.working.join('\n')
+          : 'Walang gumana sa listahan.';
+
+        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          to_email: email,
+          total_count: data.total,
+          working_count: data.working.length,
+          working_proxies: workingText,
+        });
+
+        statusEl.className = 'status ok';
+        statusEl.innerHTML = `Naipadala na sa <b>${email}</b>!<br/>Working: <b>${data.working.length}</b> / ${data.total}`;
+        form.reset();
+      } catch (err) {
+        statusEl.className = 'status err';
+        statusEl.textContent = err.message || 'Nagka-error sa pagpapadala.';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
