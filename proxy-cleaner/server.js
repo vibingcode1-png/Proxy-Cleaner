@@ -3,7 +3,6 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const axios = require('axios');
-const nodemailer = require('nodemailer');
 const { ProxyAgent } = require('proxy-agent');
 
 const app = express();
@@ -25,18 +24,10 @@ const TEST_URLS = [
   'http://httpbin.org/ip',
 ];
 
-const GMAIL_USER = process.env.GMAIL_USER || 'vibingcode1@gmail.com';
-const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD || 'rpei bhpw etxg tpgd';
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const FROM_EMAIL = process.env.FROM_EMAIL || 'onboarding@resend.dev';
 
 const jobs = new Map();
-
-const mailer = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: GMAIL_USER,
-    pass: GMAIL_APP_PASSWORD,
-  },
-});
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -121,29 +112,45 @@ async function checkProxy(rawLine) {
 }
 
 async function sendResultEmail(recipientEmail, totalCount, workingProxies) {
+  if (!RESEND_API_KEY) {
+    throw new Error('Wala pang RESEND_API_KEY sa environment variables.');
+  }
+
   const workingCount = workingProxies.length;
-  const bodyText = workingCount > 0
+  const textBody = workingCount > 0
     ? `Total Checked: ${totalCount}\nWorking Proxies: ${workingCount}\n\nNaka-attach sa email na ito ang working-proxies.txt.`
     : `Total Checked: ${totalCount}\nWorking Proxies: 0\n\nWalang gumana sa listahan.`;
 
-  const mailOptions = {
-    from: `"Proxy Cleaner" <${GMAIL_USER}>`,
-    to: recipientEmail,
+  const payload = {
+    from: FROM_EMAIL,
+    to: [recipientEmail],
     subject: `Working Proxies (${workingCount}/${totalCount})`,
-    text: bodyText,
+    text: textBody,
   };
 
   if (workingCount > 0) {
-    mailOptions.attachments = [
+    const txtContent = workingProxies.join('\n');
+    payload.attachments = [
       {
         filename: 'working-proxies.txt',
-        content: workingProxies.join('\n'),
-        contentType: 'text/plain; charset=utf-8',
+        content: Buffer.from(txtContent, 'utf-8').toString('base64'),
       },
     ];
   }
 
-  await mailer.sendMail(mailOptions);
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Resend API error (${response.status}): ${errText}`);
+  }
 }
 
 async function runBackgroundJob(jobId, email, uniqueLines) {
@@ -182,61 +189,4 @@ async function runBackgroundJob(jobId, email, uniqueLines) {
     console.log(`[JOB ${jobId}] Email sent to ${email}.`);
   } catch (err) {
     job.status = 'failed';
-    job.error = err.message || 'Nagka-error sa background processing o email sending.';
-    console.error(`[JOB ${jobId}] Error:`, job.error);
-  }
-}
-
-app.post('/api/clean', upload.single('proxyFile'), (req, res) => {
-  const email = String(req.body?.email || '').trim();
-
-  if (!email) {
-    return res.status(400).json({ error: 'Ilagay muna ang Gmail mo.' });
-  }
-
-  if (!req.file) {
-    return res.status(400).json({ error: 'Pumili muna ng .txt file.' });
-  }
-
-  const rawText = req.file.buffer.toString('utf-8');
-  const uniqueLines = [
-    ...new Set(
-      rawText
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-    ),
-  ];
-
-  if (uniqueLines.length === 0) {
-    return res.status(400).json({ error: 'Walang laman na valid lines ang .txt file.' });
-  }
-
-  const jobId = crypto.randomUUID();
-  jobs.set(jobId, {
-    jobId,
-    email,
-    total: uniqueLines.length,
-    checked: 0,
-    workingCount: 0,
-    status: 'queued',
-    error: null,
-    startedAt: new Date().toISOString(),
-    finishedAt: null,
-  });
-
-  setImmediate(() => {
-    runBackgroundJob(jobId, email, uniqueLines);
-  });
-
-  return res.status(202).json({
-    ok: true,
-    jobId,
-    total: uniqueLines.length,
-    message: 'Started in background. Kahit i-close mo ang tab, magtutuloy ito at magse-send sa Gmail mo.',
-  });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+    job.error = err.message || 'Nagka-error sa background processing o
